@@ -364,8 +364,15 @@ async function joignable(adresse, delai = 6000) {
     return true;
   } catch { return false; } finally { clearTimeout(minuterie); }
 }
+// Chrome (permission « réseau local ») retient toute requête d'une page publique vers une adresse Tailscale (100.x) tant que le
+// visiteur n'a pas répondu à sa demande : la sonde expirerait et dirait à tort « ne répond pas ». Sans cette permission déjà
+// accordée, on ouvre donc directement : une navigation de page n'est pas retenue. Safari et Firefox ne la connaissent pas : sonde.
+async function sondeRetenue() {
+  try { return (await navigator.permissions.query({ name: 'local-network-access' })).state !== 'granted'; } catch { return false; }
+}
 async function rejoindre() {
   if (lien.getAttribute('aria-busy') === 'true') return;
+  if (await sondeRetenue()) { location.href = lien.href; return; }
   lien.setAttribute('aria-busy', 'true');
   aide.hidden = true;
   const ok = await joignable(lien.href);
